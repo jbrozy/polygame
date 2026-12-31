@@ -1,0 +1,399 @@
+# Quests und Rätsel von Polygame
+#
+# Jeder Block beginnt mit "quest <kurzname>" oder "riddle". Die Datei wird bei
+# jedem neuen Lauf gelesen: speichern, im Spiel F2 drücken, fertig. Stimmt eine
+# Zeile nicht, nennt das Spiel sie oben links und spielt mit den alten Quests.
+# Alle Wörter erklärt docs/quests.md.
+#
+# quest mein_quest
+#   title  Ein Titel
+#   from   Wer es sagt                     (darf fehlen)
+#   text   Was am Anfang erzählt wird      (mehrere text-Zeilen werden verbunden)
+#   start  after <quest> | age <n> | stage <n> | near <rätsel> | npc
+#   goal   kill wolf 5 : Was im Tagebuch steht
+#   reward gold 50
+#   done   Was am Ende erzählt wird
+
+# ------------------------------------------------------------ der erste Weg
+
+quest alte_steine
+  title  Die alten Steine
+  text   Zwischen den Bäumen stehen Steine, die niemand gesetzt haben will.
+  text   Manche brennen, manche singen, manche stellen Fragen.
+  goal   solve any 1 : Löse ein Rätsel im Wald
+  reward gold 60
+  reward rune 1
+  done   Die Steine haben geantwortet. Es war nicht das letzte Mal.
+
+quest erste_kerbe
+  title  Die erste Kerbe
+  start  after alte_steine
+  text   Eine Rune in der Tasche ist nur ein kalter Splitter. Am Altar wird sie Teil eines Zaubers.
+  goal   visit altar 1 : Finde einen Altar
+  goal   craft rune 1 : Setze eine Rune in einen Zauber ein
+  goal   kill any 10 : Prüfe den Zauber an zehn Gegnern
+  reward gold 80
+  reward item blue
+  done   Der Zauber gehört jetzt dir. Kein anderer spricht ihn so.
+
+quest wege
+  title  Wo einmal Leute wohnten
+  start  after alte_steine
+  text   Die Karrenwege führen noch irgendwohin. Folge ihnen.
+  goal   visit ruin 2 : Betritt zwei Ruinen
+  goal   visit village 1 : Finde ein Dorf
+  reward gold 90
+  reward rune 1
+  done   Manche Fenster sind noch hell. Merk dir, welche.
+
+quest hinab
+  title  Unter dem Stein
+  text   Über den Bäumen steht ein Licht, wo eine Krypta liegt. Folge ihm, aber nicht mit leeren Händen: Die Anführer der Rudel tragen Fetzen alter Zauberseiten.
+  text   Der Herr dort unten lacht über Grabmagie. Schlag aus der Nähe zu, oder bring einen neuen Zauber mit.
+  goal   visit crypt 1 : Folge dem Licht zur Krypta
+  goal   visit dungeon 1 : Besiege die Wächter und steige hinab
+  goal   kill crypt_lord 1 : Erschlage den Herrn der Krypta
+  reward gold 200
+  reward item violet
+  done   Unten ist es still geworden. Oben hat es jemand gehört.
+
+# ---------------------------------------------------- was im Wald passiert
+
+quest wolfswinter
+  title  Wolfswinter
+  start  age 17
+  text   Nachts zählst du die Augen zwischen den Stämmen. Es werden mehr.
+  goal   kill wolf 8 : Erlege Wölfe
+  reward gold 70
+  reward item green 2
+  done   Heute Nacht heult keiner.
+
+quest fauler_boden
+  title  Fauler Boden
+  start  age 18
+  text   Im Wald gibt es Stellen, an denen das Laub grün leuchtet und nichts mehr singt.
+  goal   visit blight 1 : Finde das verdorbene Land
+  goal   clear any 1 : Räume dort oder anderswo einen Jagdgrund
+  goal   visit altar 1 : Bring die Asche zu einem Altar
+  reward gold 120
+  reward rune 2
+  done   Die Asche war warm. Sie sollte kalt sein.
+
+quest eigene_worte
+  title  Eigene Worte
+  start  after erste_kerbe
+  start  age 19
+  text   Wer nur nachspricht, bleibt ein Schüler. Schmiede einen Zauber, den es noch nicht gibt.
+  goal   craft spell 1 : Schmiede am Altar einen eigenen Zauber
+  goal   kill elite 2 : Miss ihn an zwei Anführern
+  reward gold 150
+  reward rune 2
+  done   Der Wald hat ein neues Wort gelernt.
+
+quest dunklere_zeit
+  title  Dunklere Zeit
+  start  stage 1
+  text   Etwas Großes ist gefallen, und der Wald ist davon nicht heller geworden.
+  goal   clear any 3 : Räume drei Jagdgründe
+  goal   solve any 3 : Löse drei Rätsel
+  goal   kill boss 1 : Bringe noch einen der Großen zu Fall
+  reward gold 300
+  reward relic 1
+  done   Du trägst jetzt etwas, das älter ist als die Wege.
+
+# --------------- Aufträge von Bruder Anselm im Lager (start npc): er bietet
+# --------------- immer den ersten an, der noch offen ist
+
+quest namen_im_stein
+  title  Namen im Stein
+  from   Bruder Anselm
+  start  npc
+  text   In den Ruinen stehen Namen, die in keinem Buch mehr stehen. Lies sie, bevor das Moos es tut.
+  goal   visit ruin 3 : Suche in drei Ruinen nach Namen
+  goal   visit camp 1 : Kehre zu Anselm ins Lager zurück
+  reward gold 140
+  reward rune 1
+  done   Neun Namen. Einer davon ist deiner. Schlag die Seite schnell um.
+
+quest leere_seite
+  title  Die leere Seite
+  from   Bruder Anselm
+  start  npc
+  start  after namen_im_stein
+  text   Die Steine im Wald fragen jeden dasselbe, und jedem etwas anderes. Bring mir ihre Antworten.
+  goal   solve any 3 : Löse drei Rätsel im Wald
+  goal   clear any 1 : Räume einen Jagdgrund, damit der Weg zurück frei ist
+  goal   visit camp 1 : Bring Anselm, was du gehört hast
+  reward gold 220
+  reward item violet
+  done   Er schreibt lange. Als er fertig ist, ist die Seite wieder leer.
+
+# ----------------------------- je eins pro Rätselart, wenn man davor steht
+
+quest fuenf_feuer
+  title  Feuer im Kreis
+  start  near braziers
+  text   Schlägst du eine Schale, wendet sie sich und ihre beiden Nachbarn: was brennt, erlischt, was kalt ist, fängt Feuer.
+  goal   solve braziers 1 : Bring alle Schalen zugleich zum Brennen
+  reward gold 50
+  done   Der Kreis brennt. Irgendwo unter dir knackt es.
+
+quest steinlied
+  title  Das Lied der Steine
+  start  near chant
+  text   Vier Steine singen, einer nach dem anderen. Sie wollen, dass du ihr Lied nachschlägst.
+  goal   solve chant 1 : Schlage die Steine in der Reihenfolge ihres Liedes
+  reward gold 50
+  done   Jetzt singen sie nicht mehr. Du summst es noch.
+
+quest lichtweg
+  title  Der Weg des Lichts
+  start  near mirrors
+  text   Ein Strahl fällt ins Leere, und ein Kristall steht im Dunkeln. Jeder Schlag dreht einen Spiegel ein Stück.
+  goal   solve mirrors 1 : Lenke den Strahl in den Kristall
+  reward gold 50
+  done   Der Kristall erinnert sich an die Sonne.
+
+quest drei_siegel
+  title  Drei Siegel
+  start  near seals
+  text   Jedes Siegel hört nur auf eine Art von Schaden und erlischt bald wieder. Runen am Altar geben deinen Zaubern andere Elemente.
+  goal   solve seals 1 : Lass alle drei Siegel zugleich leuchten
+  reward gold 80
+  reward rune 1
+  done   Drei Zeichen, ein Schloss. Es war schon lange offen.
+
+quest wer_fragt
+  title  Wer fragt, der wartet
+  start  near riddle
+  text   Der Stein in der Mitte stellt eine Frage. Schlage den Stein mit der richtigen Antwort. Falsche Antworten hört der ganze Wald.
+  goal   solve riddle 2 : Beantworte zwei Fragen
+  reward gold 90
+  reward item blue
+  done   Der Stein schweigt zufrieden.
+
+# ------------------------------------------------------------------ Rätsel
+# text: die Frage, answer: richtig, dazu genau dreimal wrong
+
+riddle
+  text   Ich folge dir bei Tag und fliehe vor der Nacht. Wer bin ich?
+  answer Dein Schatten
+  wrong  Ein Wolf
+  wrong  Der Wind
+  wrong  Der Mond
+
+riddle
+  text   Je mehr du von mir nimmst, desto größer werde ich.
+  answer Ein Loch
+  wrong  Der Hunger
+  wrong  Ein Feuer
+  wrong  Eine Schuld
+
+riddle
+  text   Ich habe Städte ohne Häuser, Wälder ohne Bäume und Flüsse ohne Wasser.
+  answer Eine Karte
+  wrong  Ein Traum
+  wrong  Die Unterwelt
+  wrong  Ein Spiegel
+
+riddle
+  text   Der mich macht, braucht mich nicht. Der mich kauft, will mich nicht. Der mich hat, weiß es nicht.
+  answer Ein Sarg
+  wrong  Ein Fluch
+  wrong  Eine Krone
+  wrong  Ein Gift
+
+riddle
+  text   Ich spreche ohne Mund und höre ohne Ohren. Im Wald antworte ich dir mit deinen eigenen Worten.
+  answer Das Echo
+  wrong  Ein Rabe
+  wrong  Ein Geist
+  wrong  Der Wind
+
+riddle
+  text   Gib mir zu essen, und ich lebe. Gib mir zu trinken, und ich sterbe.
+  answer Das Feuer
+  wrong  Ein Fisch
+  wrong  Die Erde
+  wrong  Ein Ghul
+
+riddle
+  text   Am Morgen geht es auf vier Beinen, am Mittag auf zweien, am Abend auf dreien.
+  answer Der Mensch
+  wrong  Der Wolf
+  wrong  Der Troll
+  wrong  Der Schemel
+
+riddle
+  text   Ich habe Zähne und beiße nie. Ich gehe jeden Morgen durch einen Wald, der keine Blätter trägt.
+  answer Der Kamm
+  wrong  Die Säge
+  wrong  Der Eber
+  wrong  Der Rechen
+
+riddle
+  text   Wer mich nennt, der bricht mich.
+  answer Das Schweigen
+  wrong  Der Eid
+  wrong  Das Glas
+  wrong  Der Bann
+
+riddle
+  text   Ich laufe und habe keine Beine. Ich habe ein Bett und schlafe nie.
+  answer Der Fluss
+  wrong  Die Zeit
+  wrong  Der Nebel
+  wrong  Der Tote
+
+riddle
+  text   Ich bin leicht wie eine Feder, und doch hält mich der stärkste Mann nicht lange.
+  answer Der Atem
+  wrong  Ein Wort
+  wrong  Ein Funke
+  wrong  Der Schnee
+
+riddle
+  text   Im Sommer trage ich mein Kleid, im Winter stehe ich nackt.
+  answer Die Buche
+  wrong  Die Tanne
+  wrong  Der Bettler
+  wrong  Der Stein
+
+riddle
+  text   Ich steige, wenn der Regen fällt, und habe doch keine Leiter.
+  answer Der Bach
+  wrong  Der Rauch
+  wrong  Die Lerche
+  wrong  Der Nebel
+
+riddle
+  text   Drei Brüder: Der erste ist nicht da, er kommt erst. Der zweite ist nicht da, er ist schon fort. Nur der dritte ist hier, und er bleibt nie.
+  answer Morgen, Gestern, Heute
+  wrong  Vater, Sohn, Enkel
+  wrong  Sonne, Mond, Stern
+  wrong  Saat, Ernte, Brot
+
+riddle
+  text   Ich trage eine Krone und habe kein Land. Ich rufe die Sonne, und sie kommt.
+  answer Der Hahn
+  wrong  Der König
+  wrong  Der Hirsch
+  wrong  Der Priester
+
+riddle
+  text   Was der eine im Dunkeln verliert, das findet jeder im Schlaf, und am Morgen weiß es keiner mehr.
+  answer Der Traum
+  wrong  Der Schlüssel
+  wrong  Der Name
+  wrong  Der Weg
+
+# ------------------------------------- die Geschichte, von Dorfleuten erzählt
+#
+# "start villager <wer>" heißt: die Quest bietet im Gespräch an, wer diese
+# Arbeit hat (eldest = der oder die Älteste im Ort). "goal talk <wer>" ist
+# geschafft, wenn der Magier mit so jemandem spricht; die "say"-Zeile darunter
+# sagt diese Person dann. Sechs Kapitel, eins für jeden der Großen.
+
+quest siegel_eins
+  title  Was Aldric bewachte
+  from   Der oder die Älteste
+  start  villager eldest
+  text   Sechzig Herbste ging Aldric zu den Krypten und kam vor der Glocke zurück. Er sagte, er zähle Steine. Jetzt ist er tot,
+  text   und unter den Krypten zählt keiner mehr. Frag den Kaplan, was Aldric dort gesucht hat. Ich habe es nie gewagt.
+  goal   talk priest : Frag einen Kaplan nach Aldrics Gängen
+  say    Er hat nicht gezählt. Er hat Siegel nachgezogen, mit Kreide und Blut. Sechs davon, sagte er einmal, betrunken, hier in der Kapelle.
+  say    Das erste liegt unter einer Krypta. Wenn es bricht, steht auf, wer darunter liegt. Geh, bevor es ganz bricht.
+  goal   kill crypt_lord 1 : Erschlage den Herrn der Krypta, der unter dem ersten Siegel liegt
+  goal   talk eldest : Erzähl dem oder der Ältesten, was unten war
+  say    Dann ist es wahr, und er hat nicht gelogen. Es sind sechs, sagst du? Dann hat er uns sechzig Jahre lang den Wald gehalten. Und wir haben über ihn gelacht.
+  reward gold 180
+  reward item blue
+  done   Ein Siegel ist neu gezogen. Diesmal mit deinem Blut, nicht mit seinem.
+
+quest siegel_zwei
+  title  Die Chronik ohne Ende
+  from   Jemand aus einer Bibliothek
+  start  after siegel_eins
+  start  stage 1
+  start  villager librarian
+  text   Das Buch, das du trägst, ist auf keiner Seite zu Ende. In unserer Chronik steht ein König ohne Krone, der vor den Wegen da war.
+  text   Aldric hat diese Seite angestrichen. Neben dem Strich steht ein Wort, das ich nicht lesen kann. Vielleicht kann es ein Schmied.
+  goal   talk smith : Zeig einem Schmied das Zeichen aus der Chronik
+  say    Das ist kein Wort, das ist eine Schmiedemarke. Mein Großvater hat sie in Ketten geschlagen, für einen alten Mann mit Stab. Ketten für etwas ohne Hals, hat er gesagt.
+  goal   kill hollow_king 1 : Bring den hohlen König zu Fall
+  goal   talk librarian : Lass die Seite in der Chronik zu Ende schreiben
+  say    Ich schreibe: Der König ist Asche. Und darunter, in deiner Schrift, was du willst. Das Buch hat eine Seite mehr als gestern, hast du das gemerkt?
+  reward gold 240
+  reward rune 1
+  done   Zwei Siegel. Die Kinder im Dorf zählen die Glockenschläge nicht mehr mit.
+
+quest siegel_drei
+  title  Die Fischer schweigen
+  from   Jemand aus einer Schenke
+  start  after siegel_zwei
+  start  stage 2
+  start  villager innkeeper
+  text   Die Fischer trinken, aber sie reden nicht. Seit der König fiel, liegt etwas im Fluss, das größer ist als jedes Boot.
+  text   Einer von ihnen hat es gesehen und schläft jetzt jede Nacht bei mir auf der Bank. Frag die Wache, wo es zuletzt war.
+  goal   talk watch : Frag eine Wache nach dem Ding im Fluss
+  say    Wir sehen es vom Tor aus, bei Neumond, wenn das Wasser still steht. Ein Rücken, so lang wie die Straße. Aldric ging einmal ans Ufer und sprach mit ihm. Danach war Ruhe, zwanzig Jahre lang.
+  goal   kill drowned_wyrm 1 : Erschlage den ertrunkenen Wurm im Fluss
+  goal   talk innkeeper : Sag in einer Schenke Bescheid, dass der Fluss frei ist
+  say    Frei? Dann fahren sie morgen wieder hinaus, die Dummköpfe. Hier, dein Krug steht. Auf Aldric, und auf den, der nach ihm kam.
+  reward gold 300
+  reward item violet
+  done   Drei Siegel. Das Wasser ist wieder nur Wasser.
+
+quest siegel_vier
+  title  Was die Kräuter sagen
+  from   Jemand, der Kräuter sammelt
+  start  after siegel_drei
+  start  stage 3
+  start  villager herbalist
+  text   Die Brombeeren tragen Blut statt Saft, und der Baldrian riecht nach Grab. Das ist das verdorbene Land, das von Osten wächst.
+  text   In seiner Mitte sitzt eine, die Aldric die Rotmutter nannte. Frag einen Bauern, wie weit es schon gekommen ist.
+  goal   talk farmer : Frag einen Bauern nach dem verdorbenen Land
+  say    Bis an meinen dritten Acker. Was dort wächst, essen nicht einmal die Schweine. Meine Großmutter sagte, Aldric hat die Rotmutter einmal in einen Brunnen gesungen. Singen kannst du wohl nicht?
+  goal   visit blight 1 : Geh ins verdorbene Land
+  goal   kill rot_mother 1 : Erschlage die Rotmutter
+  goal   talk herbalist : Bring Nachricht zur Kräuterfrau oder zum Kräutersammler
+  say    Ich rieche es schon. Der Baldrian riecht wieder nach Baldrian. Nimm, das ist mein bester Trank, ich habe ihn für Aldric aufgehoben. Er braucht ihn nicht mehr.
+  reward gold 360
+  reward relic 1
+  done   Vier Siegel. Im Osten blüht wieder etwas, und keiner traut sich hinzugehen.
+
+quest siegel_fuenf
+  title  Donner ohne Regen
+  from   Ein Kaplan oder eine Betschwester
+  start  after siegel_vier
+  start  stage 4
+  start  villager priest
+  text   Es donnert jede Nacht, und es fällt kein Tropfen. Die Alten sagen, das ist die Sturmvettel, die Aldric die Treue geschworen hatte und sie brach, als er starb.
+  text   Ich bete, aber ich glaube, sie hört lieber auf Gold. Frag einen Händler, was sie verlangt.
+  goal   talk merchant : Frag einen Händler, was die Sturmvettel will
+  say    Was sie will? Was alle wollen, die lange leben: dass jemand bleibt. Aldric hat ihr Besuche versprochen. Jetzt kommt keiner mehr, und sie schlägt mit Blitzen an die Tür.
+  goal   visit hex 1 : Geh ins verhexte Land
+  goal   kill storm_crone 1 : Bring die Sturmvettel zum Schweigen
+  goal   talk priest : Sag es in der Kapelle
+  say    Es ist still. Zum ersten Mal höre ich meine eigene Glocke bis zum Waldrand. Bete mit mir, nur einmal. Für sie auch.
+  reward gold 420
+  reward item violet 2
+  done   Fünf Siegel. Der Donner fehlt fast.
+
+quest siegel_sechs
+  title  Der Älteste im Dickicht
+  from   Der oder die Älteste
+  start  after siegel_fuenf
+  start  stage 5
+  start  villager eldest
+  text   Ich bin alt, aber im Dickicht steht einer, der war schon alt, als Aldric jung war. Sie sagen, er war der Erste, den Aldric nicht besiegen konnte.
+  text   Darum ging Aldric jeden Herbst. Nicht um zu kämpfen, um zu verhandeln. Wenn du gehst, geh nicht als sein Schüler. Geh als du.
+  goal   talk woodcutter : Frag jemanden, der Holz schlägt, nach dem Weg ins Dickicht
+  say    Dort hinein gehe ich nicht. Die Bäume dort fallen nicht, wenn man sie schlägt, sie schauen nur. Aldric hat dort einmal eine Nacht verbracht und kam mit weißem Haar zurück.
+  goal   visit thicket 1 : Geh ins Dickicht
+  goal   kill elder_troll 1 : Erschlage den alten Troll
+  goal   talk eldest : Kehr zu dem oder der Ältesten zurück
+  say    Sechs Siegel, und keins mehr mit seinem Blut. Der Wald gehört jetzt dir. Sei besser zu ihm, als er zu uns war. Und komm im Herbst vorbei, das hat er auch getan.
+  reward gold 600
+  reward relic 2
+  done   Das Buch hat keine leere Seite mehr. Nur noch eine, ganz hinten, und darauf steht dein Name.

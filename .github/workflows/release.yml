@@ -1,0 +1,120 @@
+# Builds the game for Linux and Windows, each with everything it needs to run.
+#   git tag v0.1.0 && git push origin v0.1.0   -> a GitHub release with both packages
+#   Actions > Release > Run workflow           -> the packages only, for a trial run
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64, exe: polygame, archive: tar.gz }
+          - { os: windows-2022, platform: windows-x64, exe: polygame.exe, archive: zip }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the libraries Raylib needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev xvfb
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --parallel 4
+
+      - name: Package
+        id: package
+        env:
+          EXE: ${{ matrix.exe }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCHIVE: ${{ matrix.archive }}
+        run: |
+          version=${GITHUB_SHA::7}
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=$GITHUB_REF_NAME; fi
+          name=polygame-$version-$PLATFORM
+          mkdir -p "dist/$name"
+
+          # Only what the game loads; the .blend and .aseprite sources stay out.
+          find assets -type f \( -name '*.glb' -o -name '*.png' -o -name '*.ogg' -o -name '*.wav' \
+              -o -name '*.fnt' -o -name '*.txt' \) -print0 | tar cf - --null -T - | tar xf - -C "dist/$name"
+          cp README.md "dist/$name/"
+
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "build/Release/$EXE" "dist/$name/"
+            # The C runtime, so that players need not install the Visual C++ package.
+            vswhere="$(cygpath -u "$PROGRAMFILES (x86)")/Microsoft Visual Studio/Installer/vswhere.exe"
+            crt=$("$vswhere" -latest -products '*' -find 'VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\vcruntime140.dll' | tr -d '\r' | tail -n 1)
+            cp "$(dirname "$(cygpath -u "$crt")")"/vcruntime140*.dll "dist/$name/"
+            test -f "dist/$name/vcruntime140_threads.dll"
+          else
+            install -m 755 "build/$EXE" "dist/$name/"
+            strip "dist/$name/$EXE"
+          fi
+
+          cd dist
+          if [ "$ARCHIVE" = zip ]; then
+            cmake -E tar cf "$name.zip" --format=zip "$name"
+          else
+            tar --owner=0 --group=0 -czf "$name.tar.gz" "$name"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      # Starts the packaged game, not the one in the build folder.
+      - name: Start the packaged game
+        if: runner.os == 'Linux'
+        env:
+          NAME: ${{ steps.package.outputs.name }}
+        run: |
+          mkdir trial
+          tar xzf "dist/$NAME.tar.gz" -C trial
+          cd "trial/$NAME"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 300 xvfb-run -a -s '-screen 0 1280x720x24' ./polygame --screenshot shot.png 2>&1 | tee run.log
+          test -s shot.png
+          if grep -iE 'WARNING.*(failed to open|not found|failed to load)' run.log; then exit 1; fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: dist/${{ steps.package.outputs.name }}.${{ matrix.archive }}
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd packages
+          sha256sum polygame-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Polygame $GITHUB_REF_NAME" ./*

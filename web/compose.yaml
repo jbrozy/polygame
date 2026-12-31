@@ -1,0 +1,28 @@
+# Polygame im Browser, mit Caddy als Webserver. Im ausgepackten Ordner polygame-web-*:
+#
+#   mit Domain (HTTPS):   echo "SITE=spiel.example.de" > .env   dann   docker compose up -d
+#   nur mit IP (HTTP):    docker compose up -d
+#
+# Der Spielserver laeuft daneben auf demselben Rechner, Port 7777. Der Container nutzt das Netz
+# des Rechners direkt: so sieht der Spielserver, von welcher Adresse jeder Browser kommt.
+# Dafuer muessen die Ports 80 und 443 frei sein. Nur fuer Linux.
+name: polygame-web
+services:
+  web:
+    image: caddy:2-alpine
+    network_mode: host
+    environment:
+      SITE: ${SITE:-:80}
+    volumes:
+      - ./polygame:/srv:ro
+      - ./Caddyfile.docker:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data        # die Zertifikate
+      - caddy-config:/config
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  caddy-data:
+  caddy-config:

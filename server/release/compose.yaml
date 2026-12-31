@@ -1,0 +1,19 @@
+# From the unpacked package: docker compose -f docker/compose.yaml up -d --build
+services:
+  polygame:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: polygame-server
+    ports:
+      - "7777:7777"
+    volumes:
+      - polygame-data:/data
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+volumes:
+  polygame-data:

@@ -1,0 +1,15 @@
+# LF in the repository and on every machine. Windows programs read it too, and
+# shell scripts with CRLF do not run on the Linux server.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.gif binary
+*.glb binary
+*.blend binary
+*.aseprite binary
+*.wav binary
+*.ogg binary
+*.flac binary
+*.mid binary

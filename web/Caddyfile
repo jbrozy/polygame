@@ -1,0 +1,9 @@
+# Caddy: liefert das Spiel aus, holt das HTTPS-Zertifikat selbst und reicht /ws an den Spielserver weiter.
+# spiel.example.de durch deine Domain ersetzen, dann nach /etc/caddy/Caddyfile kopieren.
+spiel.example.de {
+	root * /var/www/polygame
+	encode zstd gzip
+	reverse_proxy /ws 127.0.0.1:7777
+	header Cache-Control no-cache
+	file_server
+}

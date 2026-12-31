@@ -1,0 +1,11 @@
+# Fuer compose.yaml. SITE ist die Domain oder ":80".
+{
+	admin off
+}
+{$SITE} {
+	root * /srv
+	encode zstd gzip
+	reverse_proxy /ws 127.0.0.1:7777
+	header Cache-Control no-cache
+	file_server
+}

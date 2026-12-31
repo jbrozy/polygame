@@ -1,0 +1,72 @@
+# Build output. The leading slash keeps server/release/ and assets/ in the repository.
+/build*/
+/out/
+/dist/
+/_deps/
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+compile_commands.json
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib
+*.a
+
+# Editors and operating systems
+.vs/
+.vscode/
+.idea/
+.cache/
+.claude/settings.local.json
+*.user
+*.suo
+Thumbs.db
+desktop.ini
+.DS_Store
+*~
+*.swp
+*.tmp
+*.bak
+__pycache__/
+*.pyc
+
+# What the game writes next to the executable. player.key is a secret: who has
+# it owns the player's name on the server.
+player.key
+/settings.cfg
+/profile.cfg
+/campaign.cfg
+/legacy_book.cfg
+replays/
+*.pgr
+
+# Keys and passwords
+.env
+.env.*
+!.env.example
+*.pem
+*.ppk
+*.pfx
+*.p12
+*.key
+id_rsa*
+id_ecdsa*
+id_ed25519*
+
+# Packages and logs: releases are attached on GitHub, not checked in
+*.zip
+*.tgz
+*.tar
+*.tar.gz
+*.log
+
+# Blender and Aseprite backups
+*.blend[0-9]*
+*.aseprite~
+
+# Pictures of finished work, 94 MB. Nothing loads them.
+/screenshots/

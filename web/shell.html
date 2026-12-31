@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polygame</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0d0e; }
+  canvas { display: block; outline: none; }
+  #loading {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 24px; box-sizing: border-box; text-align: center;
+    background: #0c0d0e; color: #e2d6ba; font: 18px/1.5 Georgia, "Times New Roman", serif;
+  }
+  #loading[hidden] { display: none; }
+  #loading p { margin: 0; max-width: 34em; }
+  #loading progress { width: min(320px, 80vw); height: 6px; appearance: none; border: 0; background: #2a2723; }
+  #loading progress::-webkit-progress-bar { background: #2a2723; }
+  #loading progress::-webkit-progress-value { background: #b98d45; }
+  #loading progress::-moz-progress-bar { background: #b98d45; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="loading" role="status"><p id="message">Loading</p><progress id="bar" max="1" value="0" aria-label="Loading"></progress></div>
+<noscript>This game needs JavaScript.</noscript>
+<script src="config.js"></script>
+<script>
+  const canvas = document.getElementById('canvas');
+  const loading = document.getElementById('loading');
+  const message = document.getElementById('message');
+  const bar = document.getElementById('bar');
+
+  function fail(text) {
+    loading.hidden = false;
+    bar.hidden = true;
+    message.textContent = text;
+  }
+
+  /* Without a setting the server is where the page is (config.js explains both cases). */
+  function serverAddress() {
+    if (window.POLYGAME_SERVER) return window.POLYGAME_SERVER;
+    if (location.protocol === 'https:') return 'wss://' + location.host + '/ws';
+    return location.hostname.replace(/^\[|\]$/g, "");   /* net_websocket.c adds port 7777 */
+  }
+
+  var Module = {
+    canvas,
+    arguments: window.POLYGAME_ARGUMENTS || [],
+    polygameServer: serverAddress(),
+    print: (text) => console.log(text),
+    printErr: (text) => console.warn(text),
+    setStatus(text) {
+      const part = /\((\d+(?:\.\d+)?)\/(\d+)\)/.exec(text);
+      if (part) bar.value = part[1] / part[2];
+    },
+    onAbort: () => fail('The game stopped because of an error. Reload the page to start it again.'),
+    onRuntimeInitialized: () => { message.textContent = 'Starting'; bar.hidden = true; },
+    /* Settings, profile, replays and the player key live in the browser's storage.
+     * Without it (some private windows) the game still runs and just forgets. */
+    preRun: [() => {
+      FS.mkdir('/save');
+      FS.mount(IDBFS, { autoPersist: true }, '/save');
+      addRunDependency('save');
+      FS.syncfs(true, (error) => {
+        if (error) console.warn('No storage: ' + error);
+        removeRunDependency('save');
+      });
+    }],
+    polygameReady: () => { loading.hidden = true; canvas.focus(); },
+  };
+
+  /* Keys the game uses and the browser would act on: F5 would end the run. */
+  const OURS = new Set(['Tab', 'F1', 'F2', 'F3', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace']);
+  window.addEventListener('keydown', (event) => {
+    if (OURS.has(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) event.preventDefault();
+  });
+  /* A fault in the game itself does not reach onAbort: the picture would just stand still. */
+  const crashed = (error) => { if (error instanceof WebAssembly.RuntimeError) fail('The game crashed: ' + error.message + '. Reload the page to start it again.'); };
+  window.addEventListener('error', (event) => crashed(event.error));
+  window.addEventListener('unhandledrejection', (event) => crashed(event.reason));
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  canvas.addEventListener('webglcontextlost', () => fail('The graphics card dropped the game. Reload the page to start it again.'));
+
+  if (!document.createElement('canvas').getContext('webgl2')) {
+    fail('This browser has no WebGL 2. Try a current Firefox, Chrome, Edge or Safari, with hardware acceleration switched on.');
+    Module.preRun = [() => { throw new Error('no WebGL 2'); }];
+  }
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
