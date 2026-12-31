@@ -19,7 +19,7 @@ typedef enum BlockDetail {
 } BlockDetail;
 
 /* Any thread. Unindexed, two triangles a face, in metres of the world, CPU
- * memory only. */
-Mesh block_mesh(const BlockGrid *grid, BlockDetail detail);
+ * memory only. `on_ground`: it stands on level ground, as all but bridges do. */
+Mesh block_mesh(const BlockGrid *grid, BlockDetail detail, bool on_ground);
 
 #endif

@@ -125,7 +125,8 @@ static const char *FOG_FS =
     "    c.rgb *= blockTone();\n"
     "    int stuff = int(fragColor.a * 255.0 + 0.5);\n"
     "    if (fineBlocks > 0.0) {\n"             /* a building: the alpha is a Block */
-    "        c.rgb *= fineLook(fragPos, fragNormal, viewPos, int(fragColor.a * 255.0 + 0.5));\n"
+    "        c.rgb = fineFoot(c.rgb, fragPos, fragNormal, stuff);\n"
+    "        c.rgb *= fineLook(fragPos, fragNormal, viewPos, stuff);\n"
     "        c.a = 1.0;\n"
     "    } else if (voxelSize == 0.0 && stuff >= 58 && stuff <= 62) {\n"   /* a tree, a rock, a creature: what it is made of (fine_props.h) */
     "        c.rgb *= fineThing(ownPos, ownNormal, ownEye, fragTexCoord, fragColor.rgb, stuff);\n"
@@ -1080,6 +1081,7 @@ typedef struct GroundGrid {
     float height[GROUND_SIDE * GROUND_SIDE];
     Color color[GROUND_SIDE * GROUND_SIDE];
     int   level[GROUND_COLUMNS * GROUND_COLUMNS];
+    bool  wall[GROUND_COLUMNS * GROUND_COLUMNS];   /* something built stands on the column (read_walls) */
 } GroundGrid;
 
 static void read_ground(GroundGrid *g, u64 seed, i32 cx, i32 cz)
@@ -1126,6 +1128,14 @@ static Mesh build_blocks_cpu(u64 seed, i32 cx, i32 cz, LandBlock *land)
         .quads = (int)(WORLD_CHUNK_METRES / VOXEL_NEAR), .step = 1.0f, .side = GROUND_SIDE, .height = g->height, .level = g->level, .color = g->color, .skirt = 2.0f });
     free(g);
     return mesh;
+}
+
+static void read_walls(GroundGrid *g, u64 seed, i32 cx, i32 cz)
+{
+    const i32 x0 = cx * WORLD_CHUNK_METRES * WORLD_BLOCKS_PER_METRE - 1, z0 = cz * WORLD_CHUNK_METRES * WORLD_BLOCKS_PER_METRE - 1;
+    for (int j = 0; j < GROUND_COLUMNS; ++j)
+        for (int i = 0; i < GROUND_COLUMNS; ++i)
+            g->wall[j * GROUND_COLUMNS + i] = ground_bank_wall(seed, x0 + i, z0 + j, g->level[j * GROUND_COLUMNS + i]);
 }
 
 static Color ground_grid_color(const void *ctx, float x, float z)
@@ -1582,7 +1592,8 @@ static void bank_job_run(void *data, int worker)
     GroundGrid *g = malloc(sizeof *g);
     if (!g) return;
     read_ground(g, b->seed, b->cx, b->cz);
-    Mesh mesh = ground_bank_mesh(g->level, GROUND_COLUMNS, b->cx * WORLD_CHUNK_METRES * WORLD_BLOCKS_PER_METRE, b->cz * WORLD_CHUNK_METRES * WORLD_BLOCKS_PER_METRE,
+    read_walls(g, b->seed, b->cx, b->cz);
+    Mesh mesh = ground_bank_mesh(g->level, g->wall, GROUND_COLUMNS, b->cx * WORLD_CHUNK_METRES * WORLD_BLOCKS_PER_METRE, b->cz * WORLD_CHUNK_METRES * WORLD_BLOCKS_PER_METRE,
                                  ground_grid_color, g);
     b->pack = static_mesh_pack(&mesh, (StaticGrid){ .x0 = g->x0, .z0 = g->z0, .size = (float)WORLD_CHUNK_METRES / BANK_CELLS, .cells = BANK_CELLS });
     free(g);

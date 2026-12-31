@@ -93,6 +93,7 @@ typedef struct Lit {
     bool coarse;        /* blocks of half a metre, without shapes and slopes */
     int  dx, dy, dz;    /* index steps */
     int  buried;        /* nothing shows below this layer */
+    bool foot;          /* its lowest row stands in level ground (FINE_FOOT) */
     u8  *sky, *lamp;    /* 0 .. LIGHT_MAX a cell */
     struct Span { i16 from, to; } *span;   /* of each row along x, where anything stands */
     u8  *section;       /* cubes of SECTION blocks: 1 where a face may show, 0 where all is air, or stone inside of stone */
@@ -306,6 +307,7 @@ static FaceKey key_at(const Lit *l, const int at[3], Face f, bool sky_only)
     FaceKey k = b | (u32)(sky | 1) << 8 | (u32)(lamp ? lamp | 1 : 0) << 12;
     const int u = f.axis == 0 ? 2 : 0, v = f.axis == 1 ? 2 : 1;
     if ((b == BLOCK_TIMBER || b == BLOCK_TIMBER_DARK) && grain_upright(g, at, u, v, b)) k |= FINE_UPRIGHT;
+    if (l->foot && f.axis != 1 && at[1] == BUILD_CELLAR - 1) k |= FINE_FOOT;
     for (int c = 0; c < 4; ++c) {   /* corners shaded by what stands beside them */
         int su[3] = { o[0], o[1], o[2] }, sv[3] = { o[0], o[1], o[2] }, sc[3] = { o[0], o[1], o[2] };
         int du = c & 1 ? 1 : -1, dv = c & 2 ? 1 : -1;
@@ -811,7 +813,7 @@ static bool halve(const BlockGrid *g, BlockGrid *out)
     return true;
 }
 
-Mesh block_mesh(const BlockGrid *grid, BlockDetail detail)
+Mesh block_mesh(const BlockGrid *grid, BlockDetail detail, bool on_ground)
 {
     const bool coarse = detail == BLOCKS_FAR;
     Mesh mesh = { 0 };
@@ -822,7 +824,7 @@ Mesh block_mesh(const BlockGrid *grid, BlockDetail detail)
         grid = &half;
         size *= 2.0f;
     }
-    Lit l = { .g = grid, .coarse = coarse, .buried = (BUILD_CELLAR - 5) / (coarse ? 2 : 1), .dx = 1, .dz = grid->w, .dy = grid->w * grid->d };
+    Lit l = { .g = grid, .coarse = coarse, .buried = (BUILD_CELLAR - 5) / (coarse ? 2 : 1), .foot = on_ground && !coarse, .dx = 1, .dz = grid->w, .dy = grid->w * grid->d };
     Faces f = { 0 };
     bool ok = work_out_light(&l) && find_spans(&l) && find_sections(&l);
     for (int axis = 0; axis < 3 && ok; ++axis)

@@ -27,7 +27,7 @@ int main(int argc, char **argv)
     InitWindow(1280, 800, "building");
     if (cut) for (int i = (cut + BUILD_CELLAR) * g.w * g.d; i < g.w * g.d * g.h; ++i) g.cell[i] = BLOCK_NONE;
     double t0 = GetTime();
-    Mesh m = block_mesh(&g, getenv("DETAIL") ? (BlockDetail)atoi(getenv("DETAIL")) : BLOCKS_ALL);
+    Mesh m = block_mesh(&g, getenv("DETAIL") ? (BlockDetail)atoi(getenv("DETAIL")) : BLOCKS_ALL, true);
     printf("%d x %d x %d blocks, %d triangles, %.0f ms\n", g.w, g.h, g.d, m.triangleCount, (GetTime() - t0) * 1000.0);
     UploadMesh(&m, false);
     Material mat = LoadMaterialDefault();

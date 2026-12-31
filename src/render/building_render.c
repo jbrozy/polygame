@@ -107,7 +107,7 @@ static void job_run(void *data, int worker)
     Job *j = data;
     BlockGrid g;
     if (!building_cut(&j->b, &g)) return;
-    Mesh mesh = block_mesh(&g, j->detail);
+    Mesh mesh = block_mesh(&g, j->detail, !building_is_bridge(j->b.kind));
     /* a castle is drawn in parts, so that its far side can be left out */
     const int cells = g.w > 120 || g.d > 120 ? 4 : 1;
     j->pack = static_mesh_pack(&mesh, (StaticGrid){ .x0 = metres(g.x), .z0 = metres(g.z), .size = metres(g.w > g.d ? g.w : g.d) / (float)cells, .cells = cells, .lamps = true });

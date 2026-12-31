@@ -214,11 +214,18 @@ float decor_ground(const DecorBuild *b, float x, float z)
 
 static fx to_fx(float v) { return (fx)lroundf(v * (float)FX_ONE); }
 
+/* On a floor or in a wall. The strip under the eaves and along the walls is open ground. */
+static bool built_on(const DecorBuild *b, float x, float z)
+{
+    if (!plots_near(b->seed, to_fx(x), to_fx(z), FX_RATIO(1, 20))) return false;
+    return plots_solid(b->seed, v3fx(to_fx(x), world_block_top(b->seed, to_fx(x), to_fx(z)) + WORLD_BLOCK / 2, to_fx(z)));
+}
+
 /* How well things grow or lie here, 0..1: nothing holds on a cliff, and the
  * mountain tops are bare. */
 static float footing(const DecorBuild *b, float x, float z)
 {
-    if (plots_near(b->seed, to_fx(x), to_fx(z), FX_RATIO(1, 20))) return 0.0f;
+    if (built_on(b, x, z)) return 0.0f;
     float dx = decor_ground(b, x + 0.6f, z) - decor_ground(b, x - 0.6f, z);
     float dz = decor_ground(b, x, z + 0.6f) - decor_ground(b, x, z - 0.6f);
     float steep = sqrtf(dx * dx + dz * dz) / 1.2f;
@@ -269,12 +276,24 @@ static const Spot *spot_at(const Ground *g, const DecorBuild *b, float x, float 
 
 static bool inside_solid(u64 seed, const WorldProp *props, u32 n, float x, float z, float pad)
 {
-    if (plots_near(seed, to_fx(x), to_fx(z), to_fx(fmaxf(pad, 0.05f)))) return true;   /* a house, its yard or its eaves */
+    if (pad > 0.0f && plots_near(seed, to_fx(x), to_fx(z), to_fx(pad))) return true;   /* a house, its yard or its eaves */
     for (u32 i = 0; i < n; ++i) {
         if (props[i].radius <= 0) continue;
         float r = fx_to_float(props[i].radius) + pad;
         float dx = x - fx_to_float(props[i].x), dz = z - fx_to_float(props[i].z);
         if (dx * dx + dz * dz < r * r) return true;
+    }
+    return false;
+}
+
+/* Within a foot of a wall as high as a man's chest: so not before a door. */
+static bool under_wall(const DecorBuild *b, float x, float z)
+{
+    const fx top = world_block_top(b->seed, to_fx(x), to_fx(z));
+    for (int k = 0; k < 4; ++k) {
+        const float wx = x + (k == 0 ? 0.28f : k == 1 ? -0.28f : 0.0f), wz = z + (k == 2 ? 0.28f : k == 3 ? -0.28f : 0.0f);
+        if (plots_solid(b->seed, v3fx(to_fx(wx), top + WORLD_BLOCK / 2, to_fx(wz))) &&
+            plots_solid(b->seed, v3fx(to_fx(wx), top + 5 * WORLD_BLOCK + WORLD_BLOCK / 2, to_fx(wz)))) return true;
     }
     return false;
 }
@@ -437,6 +456,18 @@ static void scatter_chunk(DecorBuild *b, const Ground *gr, const WorldProp *prop
             piece_tuft(fine, &r, at, 6 + drng_int(&r, 4), h, ROOT, grass_tip(&r, s));
         }
     }
+
+    /* along walls, where no foot and no scythe comes: a fringe of tall grass */
+    DRng fringe = { decor_hash(b->seed, b->cx, b->cz, 0xFEE7u) };
+    for (int j = 0; j < WORLD_CHUNK_METRES; ++j)
+        for (int i = 0; i < WORLD_CHUNK_METRES; ++i) {
+            if (!plots_near(b->seed, to_fx(b->x0 + (float)i + 0.5f), to_fx(b->z0 + (float)j + 0.5f), FX_ONE)) continue;
+            for (int k = 0; k < 7; ++k) {
+                const float x = b->x0 + (float)i + drng_f(&fringe), z = b->z0 + (float)j + drng_f(&fringe), tall = drng_range(&fringe, 0.16f, 0.42f);
+                if (!under_wall(b, x, z) || footing(b, x, z) < 0.5f || road_distance(gr, x, z) < half_road - 0.4f) continue;
+                piece_tuft(fine, &fringe, (Vector3){ x, decor_ground(b, x, z), z }, 4 + drng_int(&fringe, 4), tall, ROOT, grass_tip(&fringe, spot_at(gr, b, x, z)));
+            }
+        }
 
     /* around every tree: its fallen leaves or needles, ferns in its shade,
      * a few caps at its foot */

@@ -1,10 +1,11 @@
 /* fine_blocks.h - the small blocks a building is made of, for the world's
  * fragment shader (world_render.c).
  *
- * The simulation builds houses from blocks of 25 cm. Cut into blocks as small
- * as the mage's (FIGURE_BLOCK, voxel.h) a house would have two hundred times
- * the faces, so the small ones are worked out per pixel instead: 14 of them
- * along every edge of a big one. What a big block is made of says how deep
+ * The simulation builds houses from blocks of 25 cm. Cut into small ones a
+ * house would have many times the faces, so these are worked out per pixel
+ * instead: BUILT_PER_BLOCK of them along every edge of a big one. The patterns
+ * are laid out in fourteenths of a big block, FINE_PER_BLOCK, and a small
+ * block shows what lies at its middle. What a big block is made of says how deep
  * each small one lies (masonry with its joints, planks, straw, shingles) and
  * the eye's ray is followed through them, so near by they hide each other as
  * real ones do. Further off the relief is flat, then the pattern is averaged,
@@ -24,9 +25,18 @@
 #define LAND_PER_BLOCK 3
 #endif
 #define LAND_BLOCK     (0.25f / LAND_PER_BLOCK)
+/* And of everything built: walls, roofs, floors. Near the ground's, so that a
+ * house belongs to the land it stands on, and still fine enough for joints. */
+#ifndef BUILT_PER_BLOCK
+#define BUILT_PER_BLOCK 5
+#endif
 #define FINE_TEXT_(x)  #x
 #define FINE_TEXT(x)   FINE_TEXT_(x)
 #define FINE_UPRIGHT   64    /* a bit in the alpha, above every Block */
+
+/* A wall's lowest row of blocks, where it stands on level ground: earth and
+ * moss have crept up it, see fineFoot. */
+#define FINE_FOOT        128
 
 /* The ground is no Block; it is what its colour says, see fineGround. */
 #define FINE_GROUND_TOP  56
@@ -68,7 +78,8 @@
 #endif
 
 #define FINE_GLSL \
-    "const float LAND = " FINE_TEXT(LAND_PER_BLOCK) ".0;\n"\
+    "const float LAND = " FINE_TEXT(LAND_PER_BLOCK) ".0, BUILT = " FINE_TEXT(BUILT_PER_BLOCK) ".0;\n" \
+    "const int LINE = (14 + " FINE_TEXT(BUILT_PER_BLOCK) " - 1) / " FINE_TEXT(BUILT_PER_BLOCK) ";\n"   /* a joint is one block wide, whatever its size */ \
     "float fineGreen = 0.0, fineRock = 0.0;\n"   /* how much of the ground is grown over, or stone */ \
     "uniform float fineBlocks;\n"        /* small blocks per metre; 0: not a building */ \
     FINE_NOTE_GLSL \
@@ -105,7 +116,7 @@
     "    bool upright = m >= 64;\n" \
     "    m &= 63;\n" \
     "    bool land = m >= 56 && m != 61;\n" \
-    "    if (land) c = ivec2(floor((vec2(c) + 0.5) * (14.0 / LAND)));\n"   /* the patterns are drawn for 14; larger blocks each show one spot of them */ \
+    "    if (m != 61) c = ivec2(floor((vec2(c) + 0.5) * (14.0 / (land ? LAND : BUILT))));\n"   /* the patterns are drawn for 14; larger blocks each show one spot of them */ \
     "    float grain = fineRnd(c, 3), tone = 0.93 + 0.14 * grain, deep = 0.0;\n" \
     "    vec3 tint = vec3(1.0);\n" \
     "    ivec2 b, at; int len;\n" \
@@ -119,16 +130,16 @@
     "    vec3 under = tint; float sunk = deep; deep = 0.0;\n" \
     "    if (m < 2 || m == 26 || m == 38 || m == 40) {\n"               /* small shapes of their own, and water */ \
     "    } else if (m <= 6 || m == 15) {\n"                                 /* stone in courses, cobble, brick */ \
-    "        int tall = m == 15 ? 4 : m == 6 ? 7 : 14, wide = m == 15 ? 12 : m == 6 ? 9 : 22;\n" \
+    "        int tall = m == 15 ? max(4, 2 * LINE) : m == 6 ? (LINE == 1 ? 7 : LINE == 2 ? 10 : 14) : LINE == 1 ? 14 : 28, wide = m == 15 ? 4 + 4 * LINE : m == 6 ? 7 + 4 * LINE : LINE == 1 ? 22 : 34;\n" \
     "        c.y += int(6.0 * fineSlow(c, ivec2(47, 90), 32));\n"         /* no course runs level */ \
     "        fineCourse(c, tall, wide, b, at, len);\n" \
     "        float own = fineRnd(b, 4);\n" \
-    "        if (tall == 14 && own < 0.45) {\n"                       /* some stones are two thin ones */ \
-    "            b.y = b.y * 2 + 9000 + (at.y >= 7 ? 1 : 0); at.y = at.y % 7; tall = 7; own = fineRnd(b, 5);\n" \
+    "        if (m < 6 && own < 0.45) {\n"                       /* some stones are two thin ones */ \
+    "            tall /= 2; b.y = b.y * 2 + 9000 + (at.y >= tall ? 1 : 0); at.y = at.y % tall; own = fineRnd(b, 5);\n" \
     "        }\n" \
-    "        bool joint = at.x == 0 || at.y == 0;\n" \
-    "        bool corner = (at.x == 1 || at.x == len - 1) && (at.y == 1 || at.y == tall - 1);\n" \
-    "        bool rim = at.x == 1 || at.y == 1 || at.x == len - 1 || at.y == tall - 1;\n" \
+    "        bool joint = at.x < LINE || at.y < LINE;\n" \
+    "        bool corner = LINE == 1 && (at.x == 1 || at.x == len - 1) && (at.y == 1 || at.y == tall - 1);\n" \
+    "        bool rim = LINE > 1 || at.x == 1 || at.y == 1 || at.x == len - 1 || at.y == tall - 1;\n" \
     "        tint = vec3(0.70 + 0.50 * own);\n" \
     "        tint = mix(tint, tint * vec3(1.08, 1.0, 0.90), fineRnd(b, 6));\n" \
     "        if (joint || (corner && m != 15)) { deep = m == 15 ? 1.0 : 2.0; tint = vec3(m == 15 ? 0.95 : 0.62); }\n" \
@@ -136,7 +147,7 @@
     "        float lost = fineRnd(b, 33);\n" \
     "        if (!joint && lost < 0.05) { deep = 3.0; tint *= 0.55; }\n"           /* fallen out */ \
     "        else if (!joint && lost < 0.30) deep += 1.0;\n"                       /* set back */ \
-    "        if (m == 5 && fineRnd(ivec2(fineDiv(c.x, 3), fineDiv(c.y, 2)), 8) < 0.45) { tint *= vec3(0.86, 1.10, 0.66); deep = max(deep - 1.0, 0.0); }\n" \
+    "        if (m == 5 && fineRnd(ivec2(fineDiv(c.x, max(3, LINE)), fineDiv(c.y, max(2, LINE))), 8) < 0.45) { tint *= vec3(0.86, 1.10, 0.66); deep = max(deep - 1.0, 0.0); }\n" \
     "    } else if (m <= 10) {\n"                                       /* beams and boards, the grain along them */ \
     "        ivec2 g = upright ? c.yx : c;\n"                           /* g.x runs along the grain */ \
     "        int board = m >= 9 ? 7 : 14, n = fineDiv(g.y, board), y = g.y - n * board;\n" \
@@ -145,11 +156,11 @@
     "        deep = line < 0.16 ? 1.0 : 0.0;\n" \
     "        if (m >= 9) {\n" \
     "            tint *= 0.86 + 0.28 * fineRnd(ivec2(n, 3), 10);\n" \
-    "            if (y == 0) { deep = 2.0; tint *= 0.6; }\n" \
+    "            if (y < LINE && (LINE < 4 || (n & 1) == 0)) { deep = 2.0; tint *= 0.6; }\n" \
     "            int e = g.x + int(fineHash(ivec2(n, 5), 1) % 70u), k = e - fineDiv(e, 70) * 70;\n" \
-    "            if (k == 0) { deep = 2.0; tint *= 0.6; }\n" \
-    "            else if ((k == 2 || k == 68) && (y == 2 || y == 5)) { tint = vec3(0.45, 0.45, 0.5); deep = 0.0; }\n"   /* nails */ \
-    "        } else if ((y == 0 || y == 13) && fineSlow(ivec2(g.x, n), ivec2(9, 1), 34) < 0.45) { deep = 3.0; tint *= 0.55; }\n"   /* hewn by hand */ \
+    "            if (k < LINE) { deep = 2.0; tint *= 0.6; }\n" \
+    "            else if (LINE == 1 && (k == 2 || k == 68) && (y == 2 || y == 5)) { tint = vec3(0.45, 0.45, 0.5); deep = 0.0; }\n"   /* nails */ \
+    "        } else if ((y < LINE || LINE == 1 && y == 13) && fineSlow(ivec2(g.x, n), ivec2(9, 1), 34) < 0.45) { deep = 3.0; tint *= 0.55; }\n"   /* hewn by hand */ \
     "        else if (fineSlow(g, ivec2(40, 3), 35) > 0.80) { deep = 2.0; tint *= 0.5; }\n"                        /* split along the grain */ \
     "        else if (fineRnd(ivec2(fineDiv(g.x, 9), fineDiv(g.y, 5)), 11) < 0.07) { tint *= 0.62; deep = 1.0; }\n"   /* knots */ \
     "    } else if (m <= 14) {\n"                                       /* plaster: trowel marks, pits, a crack */ \
@@ -159,7 +170,7 @@
     "        float patchy = fineRnd(ivec2(fineDiv(c.x, 5), fineDiv(c.y, 4)), 13);\n" \
     "        if (patchy < 0.10 && grain < 0.75) { deep += 1.0; tint *= 0.80; }\n" \
     "        int cx = c.x - fineDiv(c.x, 61) * 61, wander = int(fineHash(ivec2(fineDiv(c.x, 61), fineDiv(c.y, 4)), 14) % 5u);\n" \
-    "        if (cx == 20 + wander && fineRnd(ivec2(fineDiv(c.x, 61), fineDiv(c.y, 40)), 15) < 0.55) { deep += 1.0; tint *= 0.5; }\n" \
+    "        if (cx >= 20 + wander && cx < 20 + wander + LINE && fineRnd(ivec2(fineDiv(c.x, 61), fineDiv(c.y, 40)), 15) < 0.55) { deep += 1.0; tint *= 0.5; }\n" \
     "    } else if (m <= 17 || m == 33 || m == 48) {\n"                            /* thatch and straw: stalks, bound in rows */ \
     "        ivec2 g = m == 33 && !upright ? c.yx : c;\n" \
     "        g.y += int(9.0 * fineSlow(g, ivec2(37, 60), 37)) + int(fineHash(ivec2(g.x, 1), 1) % 6u);\n" \
@@ -170,7 +181,7 @@
     "        deep = floor(stalk * 2.99);\n" \
     "        deep = 2.0 - deep;\n" \
     "        int y = g.y - row * 14;\n" \
-    "        if (y == 0) { deep = 3.0; tint *= 0.55; }\n" \
+    "        if (y < LINE) { deep = 3.0; tint *= 0.55; }\n" \
     "        float thin = fineSlow(g, ivec2(19, 26), 38);\n" \
     "        if (thin > 0.80) { tint *= 0.58; deep = min(deep + 1.0, 3.0); }\n"    /* rotten through */ \
     "        else if (thin < 0.16) tint *= vec3(1.22, 1.16, 1.0);\n"               /* mended not long ago */ \
@@ -182,13 +193,14 @@
     "        float own = fineRnd(ivec2(n, row), 18);\n" \
     "        tint = vec3(0.62 + 0.62 * own);\n" \
     "        deep = l.y >= 5 ? 2.0 : l.y >= 2 ? 1.0 : 0.0;\n" \
-    "        if (l.x == 0) { deep = min(deep + 1.0, 3.0); tint *= 0.6; }\n" \
-    "        if (l.y == 0 && (l.x == 1 || l.x == 7 || own < 0.12)) { deep = 2.0; tint *= 0.7; }\n" \
+    "        if (l.x < LINE) { deep = min(deep + 1.0, 3.0); tint *= 0.6; }\n" \
+    "        if (LINE == 1 && l.y == 0 && (l.x == 1 || l.x == 7 || own < 0.12)) { deep = 2.0; tint *= 0.7; }\n" \
     "        float gone = fineSlow(ivec2(n, row), ivec2(5, 4), 41);\n" \
     "        if (gone > 0.80 && own > 0.25 || own > 0.985) { deep = 3.0; tint = (l.y == 3 ? 0.35 : 0.62) * vec3(1.0, 0.80, 0.62); }\n"   /* laths */ \
     "    } else if (m <= 25) {\n"                                       /* panes in lead */ \
     "        int p = c.x + c.y, q = c.x - c.y;\n" \
-    "        bool lead = p - fineDiv(p, 7) * 7 == 0 || q - fineDiv(q, 7) * 7 == 0;\n" \
+    "        ivec2 g = c - ivec2(fineDiv(c.x, 14), fineDiv(c.y, 14)) * 14;\n" \
+    "        bool lead = LINE == 1 ? p - fineDiv(p, 7) * 7 == 0 || q - fineDiv(q, 7) * 7 == 0 : min(g.x, g.y) < LINE;\n" \
     "        float pane = fineRnd(ivec2(fineDiv(p, 7), fineDiv(q, 7)), 19);\n" \
     "        tint = lead ? vec3(0.30) : vec3(0.82 + 0.34 * pane);\n" \
     "        deep = lead ? 0.0 : 1.0;\n" \
@@ -253,12 +265,12 @@
     "    }\n" \
     "    deep = min(deep + sunk, 3.0);\n" \
     "    vec3 lit = tint * under * tone * (1.0 - 0.10 * deep);\n" \
-    "    return vec4(lit, land ? deep * LAND / 14.0 : deep);\n" \
+    "    return vec4(lit, m == 61 ? deep : deep * (land ? LAND : BUILT) / 14.0);\n" \
     "}\n" \
     /* Years of rain: runs down the walls, soot, green damp. Seen from afar too. */ \
     "vec3 fineAge(vec2 q, int axis, int m) {\n" \
     "    if (m < 2 || m >= 22 && m < 48) return vec3(1.0);\n" \
-    "    ivec2 c = ivec2(floor(q));\n" \
+    "    ivec2 c = ivec2((floor(q * BUILT / 14.0) + 0.5) * 14.0 / BUILT);\n" \
     "    float patch_ = 0.6 * fineSlow(c, ivec2(97, 71), 50) + 0.4 * fineSlow(c, ivec2(29, 23), 51);\n" \
     "    vec3 t = vec3(0.70 + 0.52 * patch_);\n" \
     "    if (axis != 1) t *= 1.0 - 0.34 * smoothstep(0.62, 0.85, fineSlow(c, ivec2(5, 73), 52));\n" \
@@ -270,14 +282,14 @@
     "    int axis = a.x > 0.5 ? 0 : a.y > 0.5 ? 1 : 2;\n" \
     "    at -= normal * 0.001;\n" \
     "    vec3 ray = at - eye;\n" \
-    "    vec2 q = (axis == 0 ? at.zy : axis == 1 ? at.xz : at.xy) * ((m & 63) >= 56 && (m & 63) != 61 ? 4.0 * LAND : 56.0);\n" \
+    "    vec2 q = (axis == 0 ? at.zy : axis == 1 ? at.xz : at.xy) * ((m & 63) >= 56 && (m & 63) != 61 ? 4.0 * LAND : 4.0 * BUILT);\n" \
     "    vec2 along = axis == 0 ? ray.zy : axis == 1 ? ray.xz : ray.xy;\n" \
     "    vec2 fx = dFdx(q), fy = dFdy(q);\n" \
     "    float wide = max(length(fx), length(fy));\n"                   /* small blocks to a pixel */ \
     "    if (wide > 5.0) return vec3(0.94);\n" \
     /* roofs climb in steps one small block deep: tread and riser are one straw or slate */ \
     "    if (axis == 1 && (((m & 63) >= 16 && (m & 63) <= 21) || (m & 63) >= 48 && (m & 63) < 56)) {\n" \
-    "        ivec2 on = ivec2(int(floor(m >= 64 ? q.y : q.x)), int(floor(at.y * 56.0)));\n" \
+    "        ivec2 on = ivec2(int(floor(m >= 64 ? q.y : q.x)), int(floor(at.y * 4.0 * BUILT)));\n" \
     "        return fineNote(on, m & 63, smoothstep(0.6, 2.5, wide));\n" \
     "    }\n" \
     FINE_FLAT_GLSL \
@@ -337,6 +349,20 @@
     "    bool roof = axis == 1 && (k >= 16 && k <= 21 || k >= 48);\n" \
     "    vec2 q = roof ? vec2(m >= 64 ? at.z : at.x, at.y - 0.001) : axis == 0 ? at.zy : axis == 1 ? at.xz : at.xy;\n" \
     "    return fineShape(at, normal, eye, m) * fineAge(q * fineBlocks, roof ? 0 : axis, k);\n" \
+    "}\n" \
+    /* What the lowest 25 cm of a wall are made of: up to a ragged edge it is the
+     * ground they stand in, and over that they are damp. */ \
+    "vec3 fineFoot(vec3 c, vec3 at, vec3 normal, inout int m) {\n" \
+    "    if (m < 128) return c;\n" \
+    "    m -= 128;\n" \
+    "    at -= normal * 0.001;\n" \
+    "    int along = int(floor((abs(normal.x) > 0.5 ? at.z : at.x) * 4.0 * BUILT)), up = int(floor(fract(at.y * 4.0) * BUILT));\n" \
+    "    float edge = 0.4 + (BUILT - 1.0) * fineSlow(ivec2(along, 0), ivec2(11, 1), 90) * (0.6 + 0.6 * fineRnd(ivec2(fineDiv(along, 2), 1), 91));\n" \
+    "    if (float(up) < edge) {\n" \
+    "        m = 39;\n" \
+    "        return mix(vec3(0.27, 0.24, 0.18), vec3(0.25, 0.30, 0.16), step(0.5, fineRnd(ivec2(fineDiv(along, 2), up), 92))) * (0.7 + 0.3 * dot(c, vec3(1.0)));\n" \
+    "    }\n" \
+    "    return c * mix(vec3(0.66, 0.74, 0.58), vec3(0.94), (float(up) + 0.5) / BUILT);\n" \
     "}\n" \
     FINE_LATE_GLSL
 

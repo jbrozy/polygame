@@ -1,6 +1,7 @@
 #include "ground_bank.h"
 #include "fine_blocks.h"
 #include "voxel.h"
+#include "../world/plots.h"
 #include "../world/world.h"
 
 #include <math.h>
@@ -52,6 +53,37 @@ static int bank_height(const int around[9], i32 cx, i32 cz, int u, int v)
     }
     #undef SLIDE
     return h;
+}
+
+/* The earth against a wall: a row or two of small blocks, now and then a third,
+ * in stretches of their own. `wall`: which of the 3 x 3 columns are built on. */
+static int foot_height(const bool wall[9], i32 cx, i32 cz, int u, int v)
+{
+    int least = FINE;
+    for (int k = 0; k < 9; ++k) {
+        if (!wall[k]) continue;
+        const int dx = k % 3 - 1, dz = k / 3 - 1;
+        const int a = dx < 0 ? u : dx > 0 ? FINE - 1 - u : 0, b = dz < 0 ? v : dz > 0 ? FINE - 1 - v : 0;
+        const int away = a > b ? a : b;
+        least = least < away ? least : away;
+    }
+    if (least == FINE) return 0;
+    const u32 dice = roll((cx * FINE + u) >> 1, (cz * FINE + v) >> 1, 4);
+    const int most = (2 + (int)(dice % 5u) / 2) * FINE / 6 + (dice >> 8) % 3u;   /* a sixth to two thirds of a column, and ragged */
+    const int h = most - least - (int)(dice >> 16 & 1u);
+    return h < 0 ? 0 : h > FINE ? FINE : h;
+}
+
+static bool by_wall(const bool wall[9])
+{
+    if (wall[4]) return false;
+    for (int k = 0; k < 9; ++k) if (wall[k]) return true;
+    return false;
+}
+
+bool ground_bank_wall(u64 seed, i32 cx, i32 cz, int level)
+{
+    return plots_solid(seed, v3fx(cx * WORLD_BLOCK + WORLD_BLOCK / 2, level * WORLD_BLOCK + WORLD_BLOCK / 2, cz * WORLD_BLOCK + WORLD_BLOCK / 2));
 }
 
 static bool has_bank(const int around[9])
@@ -111,17 +143,18 @@ static void add_quad(void *to, const Vector3 p[4], Vector3 n, const Color unused
 }
 
 /* The levels of a column and its eight neighbours, where they are known. */
-static void look_around(const int *level, int side, int i, int j, int around[9])
+static void look_around(const int *level, const bool *wall, int side, int i, int j, int around[9], bool built[9])
 {
     for (int k = 0; k < 9; ++k) {
         int x = i + k % 3 - 1, z = j + k / 3 - 1;
         x = x < 0 ? 0 : x >= side ? side - 1 : x;
         z = z < 0 ? 0 : z >= side ? side - 1 : z;
         around[k] = level[z * side + x];
+        built[k] = wall[z * side + x];
     }
 }
 
-Mesh ground_bank_mesh(const int *level, int side, i32 cx, i32 cz, BankColor color, const void *ctx)
+Mesh ground_bank_mesh(const int *level, const bool *wall, int side, i32 cx, i32 cz, BankColor color, const void *ctx)
 {
     const int columns = side - 2, w = TILE * FINE + 2;
     const float corner = 0.0f;
@@ -138,21 +171,24 @@ Mesh ground_bank_mesh(const int *level, int side, i32 cx, i32 cz, BankColor colo
             for (int j = tz; j < tz + TILE; ++j)
                 for (int i = tx; i < tx + TILE; ++i) {
                     int around[9];
-                    look_around(level, side, i + 1, j + 1, around);
-                    any = any || has_bank(around);
+                    bool built[9];
+                    look_around(level, wall, side, i + 1, j + 1, around, built);
+                    any = any || has_bank(around) || by_wall(built);
                 }
             if (!any) continue;
             /* every small column of the square, and one more all round */
             for (int j = tz - 1; j <= tz + TILE; ++j)
                 for (int i = tx - 1; i <= tx + TILE; ++i) {
                     int around[9];
-                    look_around(level, side, i + 1, j + 1, around);
-                    const bool bank = has_bank(around);
+                    bool built[9];
+                    look_around(level, wall, side, i + 1, j + 1, around, built);
+                    const bool bank = has_bank(around), foot = by_wall(built);
                     const int u0 = i < tx ? FINE - 1 : 0, u1 = i >= tx + TILE ? 1 : FINE, v0 = j < tz ? FINE - 1 : 0, v1 = j >= tz + TILE ? 1 : FINE;
                     for (int v = v0; v < v1; ++v)
                         for (int u = u0; u < u1; ++u) {
                             const int at = ((j - tz) * FINE + v + 1) * w + (i - tx) * FINE + u + 1;
-                            const int h = bank ? bank_height(around, cx + i, cz + j, u, v) : 0;
+                            const int slid = bank ? bank_height(around, cx + i, cz + j, u, v) : 0, heaped = foot ? foot_height(built, cx + i, cz + j, u, v) : 0;
+                            const int h = slid > heaped ? slid : heaped;
                             b->fine[at] = (around[4] - low) * FINE + h;
                             b->bank[at] = h > 0;
                         }
@@ -175,14 +211,18 @@ Mesh ground_bank_mesh(const int *level, int side, i32 cx, i32 cz, BankColor colo
 }
 
 /* Feet ask for the same few columns every frame, so each thread keeps them. */
-static int level_at(u64 seed, i32 cx, i32 cz)
+static int level_at(u64 seed, i32 cx, i32 cz, bool *wall)
 {
     enum { SIDE = 64 };
-    typedef struct { u64 seed; i32 cx, cz; int level; bool known; } Entry;
+    typedef struct { u64 seed; i32 cx, cz; int level; bool known, wall; } Entry;
     static PG_TLS Entry cache[SIDE][SIDE];
     Entry *e = &cache[cz & (SIDE - 1)][cx & (SIDE - 1)];
     if (!e->known || e->seed != seed || e->cx != cx || e->cz != cz)
-        *e = (Entry){ seed, cx, cz, world_block_top(seed, cx * WORLD_BLOCK + WORLD_BLOCK / 2, cz * WORLD_BLOCK + WORLD_BLOCK / 2) / WORLD_BLOCK, true };
+    {
+        const int level = world_block_top(seed, cx * WORLD_BLOCK + WORLD_BLOCK / 2, cz * WORLD_BLOCK + WORLD_BLOCK / 2) / WORLD_BLOCK;
+        *e = (Entry){ seed, cx, cz, level, true, ground_bank_wall(seed, cx, cz, level) };
+    }
+    *wall = e->wall;
     return e->level;
 }
 
@@ -190,9 +230,13 @@ float ground_bank_top(u64 world_seed, float x, float z)
 {
     const i32 cx = (i32)floorf(x / VOXEL_NEAR), cz = (i32)floorf(z / VOXEL_NEAR);
     int around[9];
-    for (int k = 0; k < 9; ++k) around[k] = level_at(world_seed, cx + k % 3 - 1, cz + k / 3 - 1);
+    bool built[9];
+    for (int k = 0; k < 9; ++k) around[k] = level_at(world_seed, cx + k % 3 - 1, cz + k / 3 - 1, &built[k]);
     const float top = (float)around[4] * VOXEL_NEAR;
-    if (!has_bank(around)) return top;
+    const bool bank = has_bank(around), foot = by_wall(built);
+    if (!bank && !foot) return top;
     const int u = (int)((x - (float)cx * VOXEL_NEAR) / CELL), v = (int)((z - (float)cz * VOXEL_NEAR) / CELL);
-    return top + (float)bank_height(around, cx, cz, u < FINE ? u : FINE - 1, v < FINE ? v : FINE - 1) * CELL;
+    const int fu = u < FINE ? u : FINE - 1, fv = v < FINE ? v : FINE - 1;
+    const int slid = bank ? bank_height(around, cx, cz, fu, fv) : 0, heaped = foot ? foot_height(built, cx, cz, fu, fv) : 0;
+    return top + (float)(slid > heaped ? slid : heaped) * CELL;
 }

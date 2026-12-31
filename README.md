@@ -413,7 +413,7 @@ crypts and caves turn their finished surface into blocks of a third of a metre.
 Blocks cost triangles: mind `site_render_new_look`, `undergrowth_size` and
 `block_tuft` before making any of them finer.
 
-People, buildings and the book of the intro have the mage's density:
+People and the book of the intro have the mage's density, everything else has its own:
 
 - **People** are described in "People" below. Things that stand still or are
   held are `FigurePart`s (`figure_render.c`): a model from `assets/`, cut into
@@ -424,8 +424,8 @@ People, buildings and the book of the intro have the mage's density:
   (`FigureStuff`) and their seed, sex, age and trade (`FigurePaint`): beards,
   freckles and scars, dyes that have been washed too often, seams, patches, mud.
 - **Buildings** keep their 25 cm blocks, which the simulation walks on. Real
-  blocks of 1.8 cm would be two hundred times the faces, so the fog shader makes
-  them: `fine_blocks.h` divides each block into 14 and gives every kind of
+  small ones would be many times the faces, so the fog shader makes them, 5 cm
+  each: `fine_blocks.h` divides each block by `BUILT_PER_BLOCK` and gives every kind of
   `Block` a pattern of small blocks, some sunk by one to three, which the view
   ray is walked through. Far off it fades to their mean. A face's alpha holds
   the `Block`. What must have a shape of its own is built from small boxes in
@@ -434,6 +434,9 @@ People, buildings and the book of the intro have the mage's density:
   slates, bend their courses and beams, and `fineAge` lays rain, damp and moss
   over all of it, visible from afar too. `swell_at` and `wear` in `block_mesh.c`
   do the same to the shape: roofs sag, eaves fray, single stones stand out.
+  No wall ends in a ruled line on the ground: `fineFoot` lets earth, moss and
+  damp creep up its lowest 25 cm, `ground_bank.c` heaps small blocks of the
+  ground against it, and `decor.c` grows tall grass along it, doors left free.
 - **The ground, trees, rocks and bushes** have blocks of their own size, 8.3 cm:
   at 1.8 cm a meadow looks like sand. `LAND_PER_BLOCK` in `fine_blocks.h` is the
   one number to change; patterns, banks, cuts and grass follow it.
